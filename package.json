@@ -1,0 +1,16 @@
+{
+  "name": "infinite-yajilin",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "prepare": "node tools/prepare.mjs",
+    "dev": "node tools/dev-server.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node --test",
+    "benchmark": "node tools/benchmark.mjs"
+  },
+  "dependencies": {
+    "cadical-wasm": "0.1.2"
+  }
+}

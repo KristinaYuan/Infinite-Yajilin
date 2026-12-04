@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Generate and solve Yajilin puzzles in your browser.">
+  <title>Infinite Yajilin</title>
+  <script src="./src/theme-init.js"></script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/player.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="./" aria-label="Infinite Puzzles home">
+        <span class="brand-icon" data-icon="loop" aria-hidden="true"></span> Infinite Puzzles
+      </a>
+      <nav class="head-actions" aria-label="Game menu">
+        <a class="head-link" href="./rules.html"><span data-icon="book"></span>Rules</a>
+        <button type="button" class="quiet" data-dialog="library"><span data-icon="archive"></span>History</button>
+        <button type="button" class="quiet" data-dialog="settings"><span data-icon="settings"></span>Settings</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <h1 class="page-title">Yajilin</h1>
+    <div class="workspace">
+      <section class="puzzle" aria-label="Puzzle grid">
+        <div class="puzzle-head">
+          <strong id="board-size">10 × 10</strong>
+          <div class="timer">
+            <span data-icon="clock"></span><span id="time">00:00</span>
+            <button type="button" id="pause" class="icon-btn" aria-label="Pause" title="Pause"><span data-icon="pause"></span></button>
+          </div>
+        </div>
+        <div class="board-frame">
+          <canvas id="board" tabindex="0" role="application" aria-label="Yajilin grid" aria-describedby="keyboard-guide"></canvas>
+          <span id="keyboard-guide" class="sr-only">Use arrow keys to move. Hold Shift with an arrow key to mark an edge. Press L for lines, X for crosses, B to shade the focused cell, W to mark it white, and Enter to show an arrow’s ray.</span>
+          <span id="cursor-info" class="sr-only" aria-live="polite"></span>
+          <span id="trial-location" class="sr-only" aria-live="polite"></span>
+          <div id="paused" class="board-overlay" hidden>
+            <div><h2>Paused</h2><button type="button" id="resume">Resume</button></div>
+          </div>
+        </div>
+        <p class="feedback" id="feedback" aria-live="polite" hidden></p>
+      </section>
+      <aside class="side" aria-label="Puzzle controls">
+        <section class="side-section">
+          <h2>New Puzzle</h2>
+          <fieldset id="sizes" class="sizes">
+            <legend>Grid size</legend>
+            <label><input type="radio" name="size" value="10" checked><span>10×10</span></label>
+            <label><input type="radio" name="size" value="12"><span>12×12</span></label>
+            <label><input type="radio" name="size" value="15"><span>15×15</span></label>
+            <label><input type="radio" name="size" value="20"><span>20×20</span></label>
+          </fieldset>
+          <button type="button" class="primary wide" id="generate"><span data-icon="spark"></span>Generate</button>
+          <button type="button" class="text-btn open-by-id" data-dialog="open-dialog">Open by ID</button>
+          <div id="generation" class="generation" hidden>
+            <span id="generation-status" role="status"></span>
+            <button type="button" class="text-btn" id="cancel">Cancel</button>
+          </div>
+        </section>
+        <section class="side-section">
+          <h2>Tools</h2>
+          <div class="action-row">
+            <button type="button" id="undo" class="quiet" title="Undo (⌘/Ctrl+Z)"><span data-icon="undo"></span>Undo</button>
+            <button type="button" id="redo" class="quiet" title="Redo (⌘/Ctrl+Shift+Z)"><span data-icon="redo"></span>Redo</button>
+            <button type="button" id="restart" class="quiet"><span data-icon="refresh"></span>Restart</button>
+          </div>
+          <div class="tool-pair">
+            <button type="button" id="hint"><span data-icon="bulb"></span><span>Hint</span></button>
+            <button type="button" id="check"><span data-icon="check"></span>Check</button>
+          </div>
+        </section>
+        <section class="side-section assist">
+          <h2>Assist</h2>
+          <label><input type="checkbox" data-setting="colorLines">Color each line</label>
+          <label><input type="checkbox" data-setting="errors" checked>Highlight conflicts</label>
+          <label><input type="checkbox" data-setting="graySatisfiedClues" checked>Gray out completed clues</label>
+          <label><input type="checkbox" data-setting="parity">Checkerboard shading</label>
+          <label><input type="checkbox" data-setting="blocked">Mark blocked edges</label>
+          <button type="button" id="trial" class="text-btn"><span data-icon="flask"></span>Trial mode</button>
+          <div id="trial-actions" hidden>
+            <p id="trial-level" class="trial-level"></p>
+            <div class="tool-pair">
+              <button type="button" id="trial-apply">Keep trial</button>
+              <button type="button" id="trial-discard">Discard trial</button>
+            </div>
+            <button type="button" id="trial-further" class="text-btn"><span data-icon="flask"></span>Enter further trial</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <footer class="puzzle-footer">
+      <span id="seed"></span>
+      <div class="footer-actions">
+        <button type="button" id="share" class="quiet"><span data-icon="link"></span>Share</button>
+        <button type="button" id="favorite" class="quiet" aria-pressed="false"><span data-icon="bookmark"></span><span>Favorite</span></button>
+        <button type="button" id="print" class="quiet"><span data-icon="printer"></span>Print</button>
+      </div>
+    </footer>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog" class="dialog-close"><button type="submit" class="icon-btn" aria-label="Close"><span data-icon="x"></span></button></form>
+    <h2 id="settings-title">Settings</h2>
+    <label class="setting-row">Theme
+      <select id="theme">
+        <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+      </select>
+    </label>
+    <label class="setting-row"><input type="checkbox" data-setting="showCheckErrors">Show error locations after Check</label>
+    <label class="setting-row"><input type="checkbox" data-setting="prefetch" checked>Preload next puzzle</label>
+  </dialog>
+  <dialog id="library" aria-labelledby="library-title">
+    <form method="dialog" class="dialog-close"><button type="submit" class="icon-btn" aria-label="Close"><span data-icon="x"></span></button></form>
+    <h2 id="library-title">History</h2>
+    <div class="history-controls">
+      <label class="setting-row"><input type="checkbox" id="only-favorites">Favorites only</label>
+      <div class="history-actions">
+        <button type="button" class="text-btn" id="export-history" hidden>Export JSON</button>
+        <button type="button" class="text-btn" id="clear-history" hidden>Clear history</button>
+      </div>
+    </div>
+    <ul class="library-list" id="library-list"></ul>
+  </dialog>
+  <dialog id="open-dialog" aria-labelledby="open-title">
+    <form method="dialog" class="dialog-close"><button type="submit" class="icon-btn" aria-label="Close"><span data-icon="x"></span></button></form>
+    <h2 id="open-title">Open puzzle</h2>
+    <form id="open-form">
+      <label for="puzzle-id">Puzzle ID or link</label>
+      <div class="input-row">
+        <input id="puzzle-id" type="text" placeholder="10/yajilin" aria-describedby="open-error" required autofocus spellcheck="false" autocapitalize="none" autocomplete="off">
+        <button type="submit" class="primary">Open</button>
+      </div>
+      <label class="setting-row open-size">Grid size (seed only)<select id="open-size"></select></label>
+      <p class="feedback" data-tone="error" id="open-error" role="alert" hidden></p>
+    </form>
+  </dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <form method="dialog" class="dialog-close"><button type="submit" class="icon-btn" aria-label="Close"><span data-icon="x"></span></button></form>
+    <h2 id="share-title">Share</h2>
+    <label for="share-url">Puzzle link</label>
+    <div class="input-row"><input id="share-url" type="url" readonly><button type="button" id="copy" class="primary">Copy</button></div>
+    <p id="copy-status" role="status"></p>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yajilin Rules</title>
+  <script src="./src/theme-init.js"></script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module">
+    import { icon } from './src/icons.mjs';
+    document.querySelector('.brand-icon').innerHTML = icon('loop');
+  </script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="./" aria-label="Infinite Puzzles home">
+        <span class="brand-icon" data-icon="loop" aria-hidden="true"></span> Infinite Puzzles
+      </a>
+      <a class="head-link" href="./">Back to puzzle</a>
+    </div>
+  </header>
+  <main class="rules-page">
+    <h1 class="page-title">Yajilin Rules</h1>
+    <p>Shade some cells black. Then draw a single closed loop through the center of every remaining cell except the arrow clues. The loop connects orthogonally adjacent cells and never crosses or branches.</p>
+    <p>Black cells cannot share a side. Each arrow counts all the black cells in its direction up to the edge of the board. The count continues past other arrow clues. The loop cannot enter clue cells.</p>
+    <h2>Controls</h2>
+    <p>Left-click a cell to shade it black and drag between cells to draw a line. Right-click a cell to place a dot or a grid line between two cells to place an X. You can also right-drag to place multiple Xs.</p>
+    <p>On a touchscreen, tap to shade or drag to draw. Touch and hold a cell for a dot or an edge for an X. Repeat a mark to erase it.</p>
+    <p>Dots and Xs are optional notes. The game checks the black cells and the loop. Drawing a line clears notes it replaces, and shading a cell erases lines attached to it. <strong>Mark blocked edges</strong> also crosses unused edges at cells with two lines.</p>
+    <p><strong>Gray out completed clues</strong> turns a clue gray when its arrow sees exactly the stated number of black cells. Click a clue to highlight its ray.</p>
+    <p>With the board focused, use the arrow keys to move. Hold <kbd>Shift</kbd> with an arrow key to mark an edge. <kbd>L</kbd> and <kbd>X</kbd> choose the line or cross for this shortcut. Use <kbd>B</kbd> for black, <kbd>W</kbd> for a dot and <kbd>Enter</kbd> to show a clue’s ray.</p>
+    <p>Use <strong>Hint</strong> to preview a black cell or line, then select <strong>Apply Hint</strong> to apply it. <strong>Check</strong> reports whether your black cells and lines match the solution. To see the locations of mistakes, enable <strong>Show error locations after Check</strong> in Settings. <strong>Highlight conflicts</strong> shows rule violations as you play.</p>
+    <h2>Trial mode</h2>
+    <p>A small number marks where each trial began. Start another trial with <strong>Enter further trial</strong>. Keeping or discarding a trial returns to its parent. The last discarded trial's number appears in italics.</p>
+    <p><a href="https://pzplus.tck.mn/rules.html?yajilin" target="_blank" rel="noopener">Yajilin rules on pzplus</a></p>
+  </main>
+</body>
+</html>
