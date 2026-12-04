@@ -40,9 +40,23 @@ export function makeHuman(grid, clues) {
       Array.from(edges, (value) => value === ON ? ON : UNKNOWN));
   }
 
-  function inspect({ cells, edges }) {
+  function unmarkedCellsNeedLines(inside, cells) {
+    const outside = (cell) => !map[cell] && !inside.has(cell);
+    // If the loop is complete, every other non-clue cell has to be black.
+    if (grid.cells.some((cell) => cells[cell] === UNKNOWN && outside(cell) && neighbors[cell].some(outside))) return true;
+    return rays.some(({ cells: ray, count }) => {
+      let black = 0, unmarked = 0;
+      for (const cell of ray) {
+        if (cells[cell] === BLACK) black++;
+        else if (cells[cell] === UNKNOWN && outside(cell)) unmarked++;
+      }
+      return black <= count && black + unmarked > count;
+    });
+  }
+
+  function inspect({ cells, edges }, { live = false } = {}) {
     const degree = new Uint8Array(grid.count);
-    const invalid = new Set(), wrongCells = new Set(), closed = new Set(), satisfiedClues = new Set();
+    const invalid = new Set(), wrongCells = new Set(), satisfiedClues = new Set();
     const issues = [];
     function report(problem) {
       issues.push(problem);
@@ -74,8 +88,8 @@ export function makeHuman(grid, clues) {
       if (known === clue.count) satisfiedClues.add(clue.clues[0]);
       let potential = known, previous = false;
       for (const cell of clue.cells) {
-        const canPlace = cells[cell] === UNKNOWN && !degree[cell] && !neighbors[cell].some((next) => cells[next] === BLACK);
-        const place = canPlace && !previous;
+        const candidate = cells[cell] === UNKNOWN && !degree[cell];
+        const place = candidate && (live || (!previous && !neighbors[cell].some((next) => cells[next] === BLACK)));
         potential += place;
         previous = place;
       }
@@ -88,12 +102,12 @@ export function makeHuman(grid, clues) {
     for (const part of parts) {
       if (!part.cells.every((cell) => degree[cell] === 2)) continue;
       const inside = new Set(part.cells);
-      if (grid.cells.some((cell) => !map[cell] && !inside.has(cell) && (cells[cell] === WHITE || degree[cell]))) {
-        for (const cell of inside) closed.add(cell);
+      const markedOutside = grid.cells.some((cell) => !map[cell] && !inside.has(cell) && (cells[cell] === WHITE || degree[cell]));
+      if (markedOutside || (live && unmarkedCellsNeedLines(inside, cells))) {
         report(conflict('subloop', 'The loop closes while a required loop cell is still outside it.', part.cells, part.edges));
       }
     }
-    return { degree, invalid, wrongCells, closed, satisfiedClues, issues, components: parts.map((part) => part.cells),
+    return { degree, invalid, wrongCells, satisfiedClues, issues, components: parts.map((part) => part.cells),
       solved: !issues.length && parts.length === 1 && grid.cells.every((cell) =>
         map[cell] || cells[cell] === BLACK || degree[cell] === 2) };
   }
@@ -301,6 +315,18 @@ export function makeHuman(grid, clues) {
     return null;
   }
 
+  function inspectVisibleConflicts(cellMarks, edgeMarks) {
+    const { degree, wrongCells, invalid, issues } = inspect(state(cellMarks, edgeMarks), { live: true });
+    for (const problem of issues) {
+      if (problem.rule !== 'degree') continue;
+      for (const cell of problem.cells) {
+        if (degree[cell] >= 2) continue;
+        for (const edge of edgeLists[cell]) if (edgeMarks[edge] === OFF) invalid.add(edge);
+      }
+    }
+    return { wrongCells, invalid };
+  }
+
   function nextAnswerMove(initial, maxLevel = 4) {
     const current = { cells: initial.cells.slice(), edges: initial.edges.slice() };
     for (let step = 0; step < grid.count + grid.edgeCount; step++) {
@@ -334,5 +360,5 @@ export function makeHuman(grid, clues) {
       remaining: current.cells.filter((value) => value === UNKNOWN).length +
         current.edges.filter((value) => value === UNKNOWN).length };
   }
-  return { state, answerState, inspect, nextDeduction, nextAnswerMove, apply, solve };
+  return { state, answerState, inspect, inspectVisibleConflicts, nextDeduction, nextAnswerMove, apply, solve };
 }

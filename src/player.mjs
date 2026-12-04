@@ -14,7 +14,7 @@ const seedPattern = /^[a-z0-9-]{1,48}$/;
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 const historyDate = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
 const settings = { colorLines: false, errors: true, graySatisfiedClues: true, parity: false, blocked: false, prefetch: true, showCheckErrors: false };
-let library = {}, lastKey, savedCurrent, record, grid, solver, clues, status, marks;
+let library = {}, lastKey, savedCurrent, record, grid, solver, clues, status, conflicts, marks;
 let undo = [], redo = [], editBase = null, trials = [], discardedStart = null;
 let keyboardTool = ON, checked = null, hint = null, paused = false, startedAt = null;
 let clockTimeout, hintWorker = null;
@@ -54,7 +54,7 @@ if (stored) {
 }
 
 const board = setupBoard($('board'),
-  () => ({ grid, clues, marks, trials, discardedStart, status, settings, hint, paused, checked, keyboardTool }),
+  () => ({ grid, clues, marks, trials, discardedStart, status, conflicts, settings, hint, paused, checked, keyboardTool }),
   edit, commit, (text) => { $('cursor-info').textContent = text; });
 
 function displayTime(ms) {
@@ -180,7 +180,9 @@ function syncControls() {
 }
 
 function render() {
-  status = solver.inspect(currentState());
+  const cells = marks.slice(grid.edgeCount), edges = marks.slice(0, grid.edgeCount);
+  status = solver.inspect(solver.answerState(cells, edges));
+  conflicts = settings.errors ? solver.inspectVisibleConflicts(cells, edges) : status;
   clock();
   syncControls();
   board.paint();
@@ -192,10 +194,6 @@ function puzzleId({ size, seed }) {
 
 function puzzleKey({ size, seed, generatorVersion = VERSION }) {
   return `${size}/${generatorVersion}/${seed}`;
-}
-
-function currentState() {
-  return solver.answerState(marks.slice(grid.edgeCount), marks.slice(0, grid.edgeCount));
 }
 
 function openPuzzle(puzzle, reflect = true, resumeRecord) {
@@ -814,8 +812,9 @@ for (const checkbox of document.querySelectorAll('[data-setting]')) {
     settings[key] = checkbox.checked;
     if (!settings.prefetch && job && !job.foreground) endJob();
     if (settings.prefetch) schedulePrefetch();
+    if (key === 'errors') render();
+    else board.paint();
     save();
-    board.paint();
   };
 }
 

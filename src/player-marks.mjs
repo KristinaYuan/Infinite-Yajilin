@@ -4,25 +4,23 @@ export function acceptsMark(grid, clues, marks, index, value) {
   const { a, b, edgeCount } = grid;
   if (index < edgeCount) {
     const from = a[index], to = b[index];
-    return !clues[from] && !clues[to] && marks[edgeCount + from] !== BLACK &&
-      marks[edgeCount + to] !== BLACK && (value !== OFF || marks[index] !== ON);
+    if (clues[from] || clues[to]) return false;
+    return value !== OFF || (marks[edgeCount + from] !== BLACK && marks[edgeCount + to] !== BLACK);
   }
 
   const cell = index - edgeCount;
-  return !clues[cell] && (value !== WHITE || marks[index] !== BLACK &&
-    !incident(grid, cell).some((edge) => marks[edge] === ON));
+  return !clues[cell] && (value !== WHITE || !incident(grid, cell).some((edge) => marks[edge] === ON));
 }
 
 // Apply a mark that passed acceptsMark. The caller records the whole edit as one move.
 export function setMark(grid, marks, index, value) {
+  const { a, b, edgeCount } = grid;
   marks[index] = value;
-  if (index >= grid.edgeCount && value === BLACK) {
-    for (const edge of incident(grid, index - grid.edgeCount)) marks[edge] = UNKNOWN;
-  } else if (index < grid.edgeCount && value === ON) {
-    for (const cell of [grid.a[index], grid.b[index]]) {
-      const slot = grid.edgeCount + cell;
-      if (marks[slot] === WHITE) marks[slot] = UNKNOWN;
-    }
+  if (index >= edgeCount && value === BLACK) {
+    for (const edge of incident(grid, index - edgeCount)) marks[edge] = UNKNOWN;
+  } else if (index < edgeCount && value === ON) {
+    marks[edgeCount + a[index]] = UNKNOWN;
+    marks[edgeCount + b[index]] = UNKNOWN;
   }
 }
 

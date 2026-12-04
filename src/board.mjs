@@ -38,12 +38,12 @@ function assignPathColors(paths, cellCount, previous) {
 export function setupBoard(canvas, read, edit, commit, announce) {
   const ctx = canvas.getContext('2d');
   let gesture = null, cursor = -1, frame = 0, printing = false;
-  let pathColors = null, selectedClue = -1;
+  let pathColors = null, selectedClue = -1, keyboardCursor = false;
   const label = (cell, size) => `Row ${Math.floor(cell / size) + 1}, column ${cell % size + 1}`;
 
   function draw() {
     frame = 0;
-    const { grid, clues, marks, trials, discardedStart, status, settings, hint, checked } = read();
+    const { grid, clues, marks, trials, discardedStart, status, conflicts, settings, hint, checked } = read();
     if (!grid) return;
     const { size, count, a, b, color, edgeCount } = grid;
     const pixels = Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio));
@@ -103,7 +103,7 @@ export function setupBoard(canvas, read, edit, commit, announce) {
 
     const showCheckErrors = checked && settings.showCheckErrors;
     for (let cell = 0; cell < count; cell++) {
-      const wrong = checked ? showCheckErrors && checked.cells.has(cell) : settings.errors && status.wrongCells.has(cell);
+      const wrong = checked ? showCheckErrors && checked.cells.has(cell) : settings.errors && conflicts.wrongCells.has(cell);
       const trial = trialCell(cell);
       if (wrong || hints.has(cell) || (trial && black(cell)) || cell === selectedClue) {
         ctx.strokeStyle = ink(wrong ? '--board-error' : hints.has(cell) ? '--board-hint' : trial ? '--board-trial' : '--accent');
@@ -116,7 +116,7 @@ export function setupBoard(canvas, read, edit, commit, announce) {
     pathColors = settings.colorLines ? assignPathColors(status.components, count, pathColors) : null;
     const palette = pathColors ? ink('--board-path-palette').split(/\s+/) : [];
     const lightness = ink('--board-path-lightness');
-    if (cursor >= 0 && cursor < count && canvas.matches(':focus-visible')) {
+    if (keyboardCursor && cursor >= 0 && cursor < count && document.activeElement === canvas) {
       ctx.strokeStyle = ink('--board-line');
       ctx.lineWidth = Math.max(1.5 * devicePixelRatio, unit * .055);
       ctx.strokeRect(x(cursor) - unit * .39, y(cursor) - unit * .39, unit * .78, unit * .78);
@@ -144,8 +144,7 @@ export function setupBoard(canvas, read, edit, commit, announce) {
         ctx.fill();
       }
       if (value === UNKNOWN && !autoCross) continue;
-      const error = checked ? showCheckErrors && checked.edges.has(edge) : settings.errors && (status.invalid.has(edge) ||
-        value === ON && status.closed.has(from) && status.closed.has(to));
+      const error = checked ? showCheckErrors && checked.edges.has(edge) : settings.errors && conflicts.invalid.has(edge);
       const trialMark = trials.some(({ base }) => base[edge] !== value);
       if (!error && value === ON && pathColors) {
         const index = pathColors[from];
@@ -344,6 +343,14 @@ export function setupBoard(canvas, read, edit, commit, announce) {
   canvas.addEventListener('pointercancel', stop);
   canvas.addEventListener('lostpointercapture', stop);
 
+  document.addEventListener('pointerdown', () => {
+    if (!keyboardCursor) return;
+    keyboardCursor = false;
+    paint();
+  }, { capture: true });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') keyboardCursor = true;
+  }, { capture: true });
   canvas.addEventListener('focus', () => {
     if (cursor < 0 && read().clues) cursor = 0;
     paint();
@@ -354,6 +361,10 @@ export function setupBoard(canvas, read, edit, commit, announce) {
     const direction = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].indexOf(event.key);
     if (!grid || paused || cursor < 0 || event.altKey || event.metaKey || event.ctrlKey) return;
     const key = event.key.toLowerCase();
+    if (direction >= 0 || ['b', 'w', 'l', 'x', 'enter'].includes(key)) {
+      keyboardCursor = true;
+      paint();
+    }
     if (key === 'enter' && clues[cursor]) {
       event.preventDefault();
       focusClue(cursor);

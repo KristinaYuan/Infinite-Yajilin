@@ -1,4 +1,4 @@
-const CACHE = 'infinite-yajilin-app-v15';
+const CACHE = 'infinite-yajilin-app-v22';
 const ASSETS = [
   './index.html', './rules.html', './style.css',
   ...['board.mjs', 'cache.mjs', 'exact.mjs', 'first-puzzle.mjs', 'generator-worker.mjs', 'generator.mjs',

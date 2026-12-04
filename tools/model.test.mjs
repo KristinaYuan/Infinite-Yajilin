@@ -3,7 +3,7 @@ import test from 'node:test';
 import { ExactSolver, loadExact, SAT, UNSAT, UNKNOWN_RESULT } from '../src/exact.mjs';
 import { generateWith } from '../src/generator.mjs';
 import { makeHuman } from '../src/human.mjs';
-import { BLACK, clueMap, DIRECTIONS, makeGrid, OFF, ON, ray, UNKNOWN, validate, WHITE } from '../src/model.mjs';
+import { BLACK, clueMap, DIRECTIONS, incident, makeGrid, OFF, ON, ray, UNKNOWN, validate, WHITE } from '../src/model.mjs';
 import { acceptsMark, answerDifferences, normalizeMarks, setMark } from '../src/player-marks.mjs';
 import { clueLimits, hardChecks, SIZES, spatial, supportsSize, topology, VERSION } from '../src/quality.mjs';
 import first from '../src/first-puzzle.mjs';
@@ -180,21 +180,36 @@ test('human conflict reports touching blacks without using an answer', () => {
   assert.equal(human.nextDeduction(current).rule, 'adjacent');
 });
 
-test('answer edits clear conflicting notes and shading erases incident lines', () => {
+test('new cell and edge marks replace conflicting marks', () => {
   const grid = makeGrid(3), clues = clueMap(grid, []);
   const marks = Array(grid.edgeCount + grid.count).fill(UNKNOWN);
   const a = grid.edgeCount, b = a + 1, horizontal = grid.incident[0], vertical = grid.incident[1];
-  setMark(grid, marks, a, WHITE);
-  setMark(grid, marks, b, WHITE);
-  setMark(grid, marks, horizontal, OFF);
-  assert.equal(acceptsMark(grid, clues, marks, horizontal, ON), true);
-  setMark(grid, marks, horizontal, ON);
+  const put = (index, value) => {
+    assert.equal(acceptsMark(grid, clues, marks, index, value), true);
+    setMark(grid, marks, index, value);
+  };
+  put(a, BLACK);
+  put(a, WHITE);
+  assert.equal(marks[a], WHITE);
+
+  put(b, WHITE);
+  put(horizontal, OFF);
+  put(horizontal, ON);
   assert.deepEqual([marks[a], marks[b], marks[horizontal]], [UNKNOWN, UNKNOWN, ON]);
-  assert.equal(acceptsMark(grid, clues, marks, horizontal, OFF), false);
   assert.equal(acceptsMark(grid, clues, marks, a, WHITE), false);
-  setMark(grid, marks, vertical, ON);
-  setMark(grid, marks, a, BLACK);
+
+  put(vertical, ON);
+  put(horizontal, OFF);
+  assert.deepEqual([marks[horizontal], marks[vertical]], [OFF, ON]);
+
+  put(a, BLACK);
   assert.deepEqual([marks[horizontal], marks[vertical]], [UNKNOWN, UNKNOWN]);
+  put(b, BLACK);
+  put(horizontal, ON);
+  assert.deepEqual([marks[a], marks[b], marks[horizontal]], [UNKNOWN, UNKNOWN, ON]);
+
+  clues[0] = { cell: 0, direction: 'E', count: 0 };
+  assert.equal(acceptsMark(grid, clues, marks, a, WHITE), false);
   assert.equal(acceptsMark(grid, clues, marks, horizontal, ON), false);
 });
 
@@ -213,7 +228,7 @@ test('older saves clear obsolete notes and lines while preserving the original s
   assert.equal(saved[grid.incident[0]], ON);
 });
 
-test('notes are ignored for rule conflicts, completion and actionable hints', () => {
+test('formal progress and actionable hints ignore notes', () => {
   const grid = makeGrid(3), human = makeHuman(grid, []);
   const cells = Array(grid.count).fill(UNKNOWN), edges = Array(grid.edgeCount).fill(UNKNOWN);
   const [line, missing] = grid.incident;
@@ -257,4 +272,100 @@ test('a clue is satisfied only at its exact black count, including past another 
   assert.deepEqual(satisfied(), new Set([1]));
   cells[2] = UNKNOWN;
   assert.deepEqual(satisfied(), new Set([0, 1]));
+});
+
+test('live conflicts use dots for arrow totals and crosses around required cells', () => {
+  const grid = makeGrid(5);
+  const human = makeHuman(grid, [{ cell: 0, direction: 'E', count: 2 }]);
+  const cells = Array(grid.count).fill(UNKNOWN), edges = Array(grid.edgeCount).fill(UNKNOWN);
+  for (const cell of [1, 3, 4]) cells[cell] = WHITE;
+  assert.ok(human.inspectVisibleConflicts(cells, edges).wrongCells.has(0));
+  assert.equal(human.inspect(human.answerState(cells, edges)).issues.length, 0);
+
+  cells[12] = WHITE;
+  const crosses = incident(grid, 12).slice(0, 3);
+  for (const edge of crosses) edges[edge] = OFF;
+  const warnings = human.inspectVisibleConflicts(cells, edges);
+  assert.ok(warnings.wrongCells.has(12));
+  assert.ok(crosses.every((edge) => warnings.invalid.has(edge)));
+});
+
+test('live conflicts leave overlapping arrow deductions and forced black cells to the player', () => {
+  const grid = makeGrid(7), cells = Array(grid.count).fill(UNKNOWN), edges = Array(grid.edgeCount).fill(UNKNOWN);
+  const human = makeHuman(grid, [{ cell: 0, direction: 'E', count: 2 }, { cell: 3, direction: 'E', count: 1 }]);
+  cells[1] = cells[2] = WHITE;
+  const empty = { wrongCells: new Set(), invalid: new Set() };
+  assert.deepEqual(human.inspectVisibleConflicts(cells, edges), empty);
+
+  cells.fill(UNKNOWN);
+  const [a, b] = [23, 24];
+  const shared = grid.incident[a * 4];
+  for (const cell of [a, b]) for (const edge of incident(grid, cell)) {
+    if (edge !== shared) edges[edge] = OFF;
+  }
+  assert.deepEqual(human.inspectVisibleConflicts(cells, edges), empty);
+});
+
+test('live arrow checks count open cells without inferring how the black cells must fit', () => {
+  const grid = makeGrid(7), human = makeHuman(grid, [{ cell: 0, direction: 'E', count: 3 }]);
+  const cells = Array(grid.count).fill(UNKNOWN), edges = Array(grid.edgeCount).fill(UNKNOWN);
+  for (const cell of [4, 5, 6]) cells[cell] = WHITE;
+  assert.ok(human.inspect(human.state(cells, edges)).wrongCells.has(0));
+  assert.equal(human.inspectVisibleConflicts(cells, edges).wrongCells.has(0), false);
+  cells[3] = WHITE;
+  assert.ok(human.inspectVisibleConflicts(cells, edges).wrongCells.has(0));
+});
+
+test('live conflicts flag a closed loop when adjacent outside cells still need a line', () => {
+  const grid = makeGrid(3);
+  const human = makeHuman(grid, [6, 7, 8].map((cell) => ({ cell, direction: 'S', count: 0 })));
+  const cells = Array(grid.count).fill(UNKNOWN), edges = Array(grid.edgeCount).fill(UNKNOWN);
+  const loop = grid.squares[0].edges;
+  for (const edge of loop) edges[edge] = ON;
+  const invalid = () => human.inspectVisibleConflicts(cells, edges).invalid;
+  assert.deepEqual(invalid(), new Set(loop));
+  cells[5] = BLACK;
+  assert.deepEqual(invalid(), new Set(loop));
+  edges[loop[0]] = UNKNOWN;
+  assert.equal(invalid().size, 0);
+});
+
+test('live conflicts allow a closed loop when the remaining cell can be black', () => {
+  const grid = makeGrid(3);
+  const cells = Array(grid.count).fill(UNKNOWN), edges = Array(grid.edgeCount).fill(UNKNOWN);
+  const clues = [6, 7, 8].map((cell) => ({ cell, direction: 'S', count: 0 }));
+  const loop = grid.squares[0].edges;
+  for (const edge of loop) edges[edge] = ON;
+
+  const canShade = makeHuman(grid, [...clues, { cell: 5, direction: 'N', count: 1 }]);
+  assert.equal(canShade.inspectVisibleConflicts(cells, edges).invalid.size, 0);
+  const mustVisit = makeHuman(grid, [...clues, { cell: 5, direction: 'N', count: 0 }]);
+  assert.deepEqual(mustVisit.inspectVisibleConflicts(cells, edges).invalid, new Set(loop));
+  cells[2] = WHITE;
+  const dotted = canShade.inspectVisibleConflicts(cells, edges);
+  assert.ok(loop.every((edge) => dotted.invalid.has(edge)));
+});
+
+test('live conflicts leave separated regions and odd boundary crossings to the player', () => {
+  const grid = makeGrid(8), human = makeHuman(grid, []);
+  const cells = Array(grid.count).fill(UNKNOWN), edges = Array(grid.edgeCount).fill(UNKNOWN);
+  const seam = grid.cells.filter((cell) => cell % grid.size === 3).map((cell) => grid.incident[cell * 4]);
+  const empty = { wrongCells: new Set(), invalid: new Set() };
+  cells[9] = cells[54] = WHITE;
+  for (const edge of seam) edges[edge] = OFF;
+  assert.deepEqual(human.inspectVisibleConflicts(cells, edges), empty);
+  for (const row of [1, 3, 6]) edges[seam[row]] = ON;
+  assert.deepEqual(human.inspectVisibleConflicts(cells, edges), empty);
+});
+
+test('partial marks consistent with the solution do not produce live conflict highlights', () => {
+  const grid = makeGrid(first.size), human = makeHuman(grid, first.clues);
+  const clueCells = new Set(first.clues.map(({ cell }) => cell));
+  const unshaded = Array(grid.count).fill(UNKNOWN);
+  assert.equal(human.inspectVisibleConflicts(unshaded, first.solution.edges).invalid.size, 0);
+  for (const stride of [2, 3, 5, 7]) {
+    const cells = first.solution.black.map((value, cell) => clueCells.has(cell) || cell % stride ? UNKNOWN : value);
+    const edges = first.solution.edges.map((value, edge) => edge % (stride + 1) ? UNKNOWN : value);
+    assert.deepEqual(human.inspectVisibleConflicts(cells, edges), { wrongCells: new Set(), invalid: new Set() });
+  }
 });
