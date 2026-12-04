@@ -1,6 +1,6 @@
-const CACHE = 'infinite-yajilin-app-v22';
+const CACHE = 'infinite-yajilin-app-v24';
 const ASSETS = [
-  './index.html', './rules.html', './style.css',
+  './index.html', './rules.html', './style.css', './favicon.svg',
   ...['board.mjs', 'cache.mjs', 'exact.mjs', 'first-puzzle.mjs', 'generator-worker.mjs', 'generator.mjs',
     'hint-worker.mjs', 'human.mjs', 'icons.mjs', 'model.mjs', 'player-marks.mjs', 'player.mjs', 'quality.mjs', 'theme-init.js'].map((name) => './src/' + name),
   ...['cadical.js', 'cadical.wasm', 'index.js', 'options.generated.js'].map((name) => './vendor/cadical/' + name),

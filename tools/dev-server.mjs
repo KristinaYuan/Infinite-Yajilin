@@ -10,11 +10,13 @@ const pages = new Map([
   ['/index.html', 'index.html'],
   ['/rules.html', 'rules.html'],
   ['/style.css', 'style.css'],
+  ['/favicon.svg', 'favicon.svg'],
   ['/offline.js', 'offline.js'],
 ]);
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.wasm': 'application/wasm',

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34">
+  <style>
+    .badge { fill: #e4ede5; stroke: #d7ded4; }
+    .loop { stroke: #456b5d; }
+    @media (prefers-color-scheme: dark) {
+      .badge { fill: #415649; stroke: #414e47; }
+      .loop { stroke: #e0ebe3; }
+    }
+  </style>
+  <rect class="badge" x=".5" y=".5" width="33" height="33" rx="8.5"/>
+  <path class="loop" d="M5 5h14v6h-6v8H5z" transform="translate(5 5)" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
